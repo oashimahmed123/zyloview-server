@@ -244,9 +244,63 @@ export class SignalingServer {
   }
 }
 
+const WATCH_PAGE = `<!DOCTYPE html>
+<html lang="bn"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZyloView — Watch</title>
+<style>
+body{font-family:system-ui,sans-serif;background:#0F172A;color:#F8FAFC;margin:0;padding:20px;text-align:center}
+h1{font-size:22px} input{font-size:28px;letter-spacing:6px;text-align:center;padding:10px;width:220px;border-radius:12px;border:2px solid #2563EB}
+button{font-size:18px;padding:12px 28px;border-radius:12px;border:0;background:#2563EB;color:#fff;cursor:pointer}
+video{max-width:100%;max-height:75vh;background:#000;border-radius:12px;margin-top:16px}
+#status{margin:14px 0;font-size:16px;color:#06B6D4}
+</style></head><body>
+<h1>ZyloView — Screen দেখুন</h1>
+<p>Phone-এর app-এ দেখানো 6-digit code-টা বসান। যিনি screen share করছেন, তিনি Approve চাপলেই screen দেখা যাবে।</p>
+<input id="code" inputmode="numeric" maxlength="6" placeholder="------">
+<br><br><button id="join">Connect</button>
+<div id="status">Code বসিয়ে Connect চাপুন</div>
+<video id="v" autoplay playsinline muted></video>
+<script>
+const $=id=>document.getElementById(id);
+let ws,pc,sessionId,iceServers=[{urls:['stun:stun.l.google.com:19302']}];
+function status(t){$('status').textContent=t;}
+function send(o){ws.send(JSON.stringify(o));}
+$('join').onclick=()=>{
+  const code=$('code').value.trim();
+  if(!/^\\d{6}$/.test(code)){status('ঠিক 6-digit code বসান');return;}
+  status('Server-এ connect হচ্ছে...');
+  ws=new WebSocket('wss://'+location.host+'/ws');
+  ws.onopen=()=>send({type:'AUTH',name:'Web Viewer',device:'Browser'});
+  ws.onmessage=async e=>{
+    const m=JSON.parse(e.data);
+    if(m.type==='AUTH_OK'){send({type:'JOIN_SESSION',code:code,name:'Web Viewer',device:'Browser'});status('Request পাঠানো হয়েছে, Approve-এর অপেক্ষা...');}
+    else if(m.type==='WAITING_APPROVAL'){sessionId=m.sessionId;status('Phone-এ Approve চাপুন...');}
+    else if(m.type==='SESSION_ACTIVE'){sessionId=m.sessionId;if(m.iceServers)iceServers=m.iceServers;status('Approve হয়েছে, screen আসছে...');startPc();}
+    else if(m.type==='OFFER'){await pc.setRemoteDescription({type:'offer',sdp:m.sdp});
+      const ans=await pc.createAnswer();await pc.setLocalDescription(ans);
+      send({type:'ANSWER',sessionId:sessionId,sdp:ans.sdp});}
+    else if(m.type==='ICE_CANDIDATE'&&m.candidate){try{await pc.addIceCandidate(m.candidate);}catch(_){}}
+    else if(m.type==='ERROR'){status('সমস্যা: '+m.message);}
+    else if(m.type==='SESSION_END'){status('Session শেষ হয়েছে');}
+  };
+  ws.onclose=()=>status('Connection বন্ধ হয়েছে');
+};
+function startPc(){
+  pc=new RTCPeerConnection({iceServers:iceServers});
+  pc.ontrack=e=>{$('v').srcObject=e.streams[0];status('LIVE — screen দেখা যাচ্ছে');};
+  pc.onicecandidate=e=>{if(e.candidate)send({type:'ICE_CANDIDATE',sessionId:sessionId,
+    candidate:{candidate:e.candidate.candidate,sdpMid:e.candidate.sdpMid,sdpMLineIndex:e.candidate.sdpMLineIndex}});};
+  pc.onconnectionstatechange=()=>status('Connection: '+pc.connectionState);
+}
+</script></body></html>`;
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === '/watch') {
+      return new Response(WATCH_PAGE, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+    }
     if (url.pathname === '/health' || url.pathname === '/ws') {
       // One global signaling room: codes must be unique across all users.
       const id = env.SIGNALING.idFromName('global');
