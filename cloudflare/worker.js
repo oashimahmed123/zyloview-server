@@ -343,6 +343,24 @@ async function diag(){
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === '/ice-debug') {
+      const out = { appSet: !!env.METERED_APP, app: env.METERED_APP || null,
+                    keySet: !!env.METERED_API_KEY, keyLen: (env.METERED_API_KEY || '').length };
+      if (env.METERED_APP && env.METERED_API_KEY) {
+        try {
+          const r = await fetch(
+            `https://${env.METERED_APP}.metered.live/api/v1/turn/credentials?apiKey=${encodeURIComponent(env.METERED_API_KEY)}`);
+          out.status = r.status;
+          const data = await r.json().catch(() => null);
+          out.isArray = Array.isArray(data);
+          out.count = Array.isArray(data) ? data.length : null;
+          out.hasTurn = Array.isArray(data) &&
+            data.some(e => JSON.stringify(e.urls || '').includes('turn:'));
+          if (!out.hasTurn && data && !Array.isArray(data)) out.keys = Object.keys(data);
+        } catch (e) { out.error = String(e && e.message || e); }
+      }
+      return Response.json(out);
+    }
     if (url.pathname === '/watch') {
       return new Response(WATCH_PAGE, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
     }
