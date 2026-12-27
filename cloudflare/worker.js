@@ -49,6 +49,27 @@ export class SignalingServer {
   async iceServers() {
     const stun = this.env.STUN_URL || 'stun:stun.l.google.com:19302';
     const list = [{ urls: [stun] }];
+    // Cloudflare Realtime TURN: mint short-lived credentials via API.
+    if (this.env.CF_TURN_KEY_ID && this.env.CF_TURN_API_TOKEN) {
+      try {
+        const r = await fetch(
+          `https://rtc.live.cloudflare.com/v1/turn/keys/${this.env.CF_TURN_KEY_ID}/credentials/generate-ice-servers`,
+          { method: 'POST',
+            headers: { 'Authorization': `Bearer ${this.env.CF_TURN_API_TOKEN}`,
+                       'Content-Type': 'application/json' },
+            body: JSON.stringify({ ttl: 86400 }) });
+        if (r.ok) {
+          const data = await r.json();
+          if (Array.isArray(data.iceServers)) return data.iceServers;
+        }
+      } catch (e) { /* fall through to STUN/static TURN */ }
+    }
+    // Static TURN credentials (e.g. Metered).
+    if (this.env.TURN_URL && this.env.TURN_USERNAME && this.env.TURN_CREDENTIAL) {
+      list.push({ urls: this.env.TURN_URL.split(',').map(s => s.trim()),
+                  username: this.env.TURN_USERNAME, credential: this.env.TURN_CREDENTIAL });
+      return list;
+    }
     if (this.env.TURN_URL && this.env.TURN_SECRET) {
       const expiry = Math.floor(Date.now() / 1000) + 3600;
       const username = `${expiry}:zyloview`;
