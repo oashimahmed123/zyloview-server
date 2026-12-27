@@ -366,7 +366,7 @@ export default {
     }
     if (url.pathname === '/health' || url.pathname === '/ws') {
       // One global signaling room: codes must be unique across all users.
-      const id = env.SIGNALING.idFromName('global');
+      const id = env.SIGNALING.idFromName('global-v2');
       return env.SIGNALING.get(id).fetch(request);
     }
     return new Response('ZyloView signaling server', { status: 200 });
