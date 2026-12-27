@@ -64,6 +64,18 @@ export class SignalingServer {
         }
       } catch (e) { /* fall through to STUN/static TURN */ }
     }
+    // Metered Open Relay TURN: fetch iceServers with the account API key.
+    if (this.env.METERED_APP && this.env.METERED_API_KEY) {
+      try {
+        const r = await fetch(
+          `https://${this.env.METERED_APP}.metered.live/api/v1/turn/credentials?apiKey=${encodeURIComponent(this.env.METERED_API_KEY)}`);
+        if (r.ok) {
+          const data = await r.json();
+          if (Array.isArray(data) && data.length) return data;
+          if (Array.isArray(data.iceServers)) return data.iceServers;
+        }
+      } catch (e) { /* fall through */ }
+    }
     // Static TURN credentials (e.g. Metered).
     if (this.env.TURN_URL && this.env.TURN_USERNAME && this.env.TURN_CREDENTIAL) {
       list.push({ urls: this.env.TURN_URL.split(',').map(s => s.trim()),
