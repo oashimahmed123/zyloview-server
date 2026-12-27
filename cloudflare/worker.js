@@ -291,7 +291,19 @@ function startPc(){
   pc.ontrack=e=>{$('v').srcObject=e.streams[0];status('LIVE — screen দেখা যাচ্ছে');};
   pc.onicecandidate=e=>{if(e.candidate)send({type:'ICE_CANDIDATE',sessionId:sessionId,
     candidate:{candidate:e.candidate.candidate,sdpMid:e.candidate.sdpMid,sdpMLineIndex:e.candidate.sdpMLineIndex}});};
-  pc.onconnectionstatechange=()=>status('Connection: '+pc.connectionState);
+  pc.onconnectionstatechange=()=>diag();
+  pc.oniceconnectionstatechange=()=>diag();
+  setInterval(diag,2000);
+}
+async function diag(){
+  if(!pc)return;
+  let bytes=0,frames=0;
+  try{const s=await pc.getStats();
+    s.forEach(r=>{if(r.type==='inbound-rtp'&&r.kind==='video'){bytes=r.bytesReceived||0;frames=r.framesDecoded||0;}});
+  }catch(_){}
+  const v=$('v');
+  status('ICE: '+pc.iceConnectionState+' | Conn: '+pc.connectionState+
+    ' | Video: '+v.videoWidth+'x'+v.videoHeight+' | Data: '+Math.round(bytes/1024)+'KB | Frames: '+frames);
 }
 </script></body></html>`;
 
