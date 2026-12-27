@@ -1,0 +1,16 @@
+name = "zyloview-signaling"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+workers_dev = true
+
+[[durable_objects.bindings]]
+name = "SIGNALING"
+class_name = "SignalingServer"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["SignalingServer"]
+
+[vars]
+STUN_URL = "stun:stun.l.google.com:19302"
+SESSION_EXPIRATION = "600"
