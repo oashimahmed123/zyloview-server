@@ -1,0 +1,19 @@
+# Render free deploy: push this repo to GitHub, then Render Dashboard -> New -> Blueprint -> pick repo.
+# Free tier spins down after ~15 minutes idle; first connection after sleep can take ~1 minute.
+services:
+  - type: web
+    name: zyloview-signaling
+    runtime: node
+    plan: free
+    rootDir: server
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: AUTH_SECRET
+        generateValue: true
+      - key: SESSION_EXPIRATION
+        value: "600"
+      - key: STUN_URL
+        value: stun:stun.l.google.com:19302
+      # Add TURN_URL + TURN_SECRET in Render dashboard after deploying coturn (docs/DEPLOYMENT.md)
